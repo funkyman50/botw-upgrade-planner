@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inventory · Upgrade Planner</title>
+<style>
+html{background:#0a0b0b;scrollbar-gutter:stable}
+html:has(.app.wide){scrollbar-gutter:auto}
+/* fixed-size glow on the whole page, so it doesn't stretch with page height and fades out past the column edges */
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse 1500px 950px at 50% 0%,#2a302d 0%,#141716 55%,#0a0b0b 100%) fixed #0a0b0b}
+
+.app *{box-sizing:border-box}
+.app{border-radius:12px;overflow:hidden;color-scheme:light}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 0}
+h1{margin:0}
+.tabs{display:flex;gap:4px}
+.tabs button{border:0;background:none;cursor:pointer}
+.view{padding:14px 20px 20px}
+h2{display:flex;gap:10px;align-items:baseline;margin:8px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;margin-bottom:14px}
+.card{padding:10px 12px;position:relative}
+.card .t{margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.lbl{margin:5px 0 3px}
+.seg{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:2px}
+.seg button{border:0;background:none;padding:4px 0;cursor:pointer}
+.seg button:disabled{opacity:.3;cursor:default}
+.progress{display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:12px}
+.bar{flex:1;height:8px;overflow:hidden}
+.bar div{height:100%}
+.cols{columns:2 240px;column-gap:12px}
+.group{break-inside:avoid;padding:6px 12px 8px;margin-bottom:12px}
+.group h3{margin:6px 0 4px}
+label{display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer}
+label input{width:17px;height:17px;margin:0}
+label span{flex:1}
+label.got span,label.got b{text-decoration:line-through}
+/* Inventory menu: dark translucent panels, warm text, glowing cursor */
+.app{--text:#ece6d6;--muted:#968f80;--line:rgba(255,255,255,.13);--have:#e3c27a;--want:#7fdcf5;
+  color:var(--text);
+  font:13px/1.4 "Avenir Next","Segoe UI",sans-serif;border-radius:6px}
+h1{font-size:15px;font-weight:600;letter-spacing:4px;text-transform:uppercase}
+.tabs button{font:600 11px "Avenir Next",sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--text);border-bottom-color:var(--want);text-shadow:0 0 8px rgba(127,220,245,.6)}
+.badge{color:var(--want);margin-left:6px;font-size:11px}
+.badge::before{content:"◆ "}
+h2{font-size:12px;letter-spacing:2.5px;text-transform:uppercase;font-weight:600;border-bottom:1px solid var(--line);padding-bottom:5px}
+h2 span{font-size:11px;letter-spacing:.5px;text-transform:none;color:var(--muted);font-weight:400}
+.card{background:rgba(0,0,0,.42);border:1px solid var(--line);border-radius:3px}
+.card .t{font-size:14px;font-weight:600}
+.card .t small{color:var(--want);font-size:11px;font-weight:400}
+.card.active{border-color:rgba(127,220,245,.55);box-shadow:0 0 0 1px rgba(127,220,245,.15),0 0 18px rgba(127,220,245,.18) inset}
+.card.active::before,.card.active::after{content:"";position:absolute;width:10px;height:10px;border:2px solid var(--want);filter:drop-shadow(0 0 4px var(--want))}
+.card.active::before{top:-3px;left:-3px;border-right:0;border-bottom:0}
+.card.active::after{bottom:-3px;right:-3px;border-left:0;border-top:0}
+.lbl{font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.seg{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:2px}
+.seg button{font:12px "Avenir Next",sans-serif;color:#7d776b;border-radius:2px}
+.seg.h button.on{background:rgba(227,194,122,.16);color:var(--have);box-shadow:inset 0 0 0 1px var(--have)}
+.seg.w button.on{background:rgba(127,220,245,.14);color:var(--want);box-shadow:inset 0 0 0 1px var(--want),0 0 10px rgba(127,220,245,.35)}
+.seg button.on.none{background:rgba(255,255,255,.06);color:var(--muted);box-shadow:none}
+.progress,.group{background:rgba(0,0,0,.42);border:1px solid var(--line);border-radius:3px}
+.bar{background:rgba(255,255,255,.08);height:4px}.bar div{background:var(--want);box-shadow:0 0 8px var(--want)}
+.group h3{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+label{border-top:1px solid var(--line)}.group h3+label{border:0}
+label input{accent-color:#7fdcf5}
+label b{color:var(--have);font-weight:600}
+label.got span,label.got b{color:#5c584f}
+/* C3's type treatment: monospace for levels and counts */
+.app{font-size:12.5px}
+h1{font-size:14px;letter-spacing:5px}
+.tabs button{font-size:10.5px}
+.card .t{font-size:13px}
+.seg button{font:600 11px ui-monospace,Menlo,monospace}
+.badge,.card .t small{font:600 10.5px ui-monospace,Menlo,monospace}
+.badge::before{content:""}
+label b{font:600 12px ui-monospace,Menlo,monospace}
+.fairies{display:flex;align-items:center;gap:12px;margin:4px 0 14px;padding:8px 12px;background:rgba(0,0,0,.42);border:1px solid var(--line);border-radius:3px}
+.fairies .lbl{margin:0}
+.fairies .seg{grid-template-columns:repeat(5,34px)}
+.fairies .note{color:var(--muted);font-size:11.5px}
+.fairies .note b{color:var(--want);font:600 11px ui-monospace,Menlo,monospace}
+.shopbar{display:flex;justify-content:flex-end;margin:-4px 0 10px}
+.shopbar button{background:none;border:1px solid var(--line);color:var(--muted);font:600 10px "Avenir Next",sans-serif;letter-spacing:1.5px;text-transform:uppercase;padding:5px 10px;border-radius:2px;cursor:pointer}
+.app{max-width:1100px;margin:0 auto;min-height:100vh;border-radius:0}
+.empty{color:var(--muted);padding:30px 0;text-align:center}
+label .go{cursor:pointer;text-decoration:underline;text-decoration-color:rgba(127,220,245,.4);text-underline-offset:3px}
+label .go:hover{color:var(--want)}
+.banner{background:rgba(255,160,64,.12);border-bottom:1px solid rgba(255,160,64,.4);color:#ffc58a;padding:8px 20px;font-size:12px}
+.banner code{font:12px ui-monospace,Menlo,monospace}
+.shopbar{gap:8px}
+.shopbar button.hot{color:var(--want);border-color:rgba(127,220,245,.5)}
+
+/* ---- Map ---- */
+.app.wide{max-width:none;height:100vh;min-height:0;display:flex;flex-direction:column}
+.app.wide header{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#mapview{flex:1;min-height:0;display:grid;grid-template-columns:66px 320px 1fr}
+#mapview.collapsed{grid-template-columns:66px 0 1fr}
+#mapview.collapsed #mapside{padding:0;border:0;overflow:hidden}
+#mapview[hidden]{display:none}
+#rail{border-right:1px solid var(--line);background:rgba(0,0,0,.35);padding-top:8px}
+#rail button{display:block;width:100%;background:none;border:0;color:var(--muted);padding:10px 0;cursor:pointer;font:17px system-ui}
+#rail button span{display:block;font:600 8.5px "Avenir Next",sans-serif;letter-spacing:.8px;text-transform:uppercase;margin-top:3px}
+#rail button:hover{color:var(--text)}
+#rail button.on{color:var(--want);box-shadow:inset 2px 0 0 var(--want)}
+#mapview.collapsed #rail button.on{box-shadow:none}
+#mapside{border-right:1px solid var(--line);background:rgba(0,0,0,.42);padding:12px;overflow:auto}
+#mapwrap{position:relative;min-width:0}
+#maploading{position:absolute;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  background:radial-gradient(ellipse at 50% 40%,#1c211f 0%,#0a0b0b 70%);transition:opacity .4s}
+#maploading.done{opacity:0;pointer-events:none}
+#maploading .t{font:600 11px "Avenir Next",sans-serif;letter-spacing:4px;text-transform:uppercase;color:var(--text)}
+#maploading .bar{flex:none;width:min(320px,60%);height:4px}
+#maploading .bar div{height:100%;width:0;transition:width .2s}
+#maploading .n{font:11px ui-monospace,Menlo,monospace;color:var(--muted)}
+#map{position:absolute;inset:0}
+#map.leaflet-container{background:#0a0b0b;font:inherit}
+#map.placing{cursor:crosshair}
+.field{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#0d0f0f;border-radius:2px;padding:0 10px;color:var(--muted)}
+.field input{flex:1;background:none;border:0;outline:0;color:var(--text);font:13px "Avenir Next",sans-serif;padding:8px 0}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;margin-top:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:2px}
+.seg2 button{border:0;background:none;cursor:pointer;font:600 10px "Avenir Next",sans-serif;letter-spacing:1px;text-transform:uppercase;padding:6px 0;color:#7d776b;border-radius:2px}
+.seg2 button.on{background:rgba(127,220,245,.14);color:var(--want);box-shadow:inset 0 0 0 1px var(--want)}
+#mapside label.opt{border:0;padding:8px 0 4px;gap:8px;color:var(--text)}
+#mapside label.opt input{width:14px;height:14px}
+.muted{color:var(--muted)}
+.sect{font:600 9.5px "Avenir Next",sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;display:flex;justify-content:space-between}
+.sect a{cursor:pointer;color:var(--muted);letter-spacing:1px}
+.sect a:hover{color:var(--want)}
+.irow{display:flex;gap:9px;align-items:flex-start;padding:7px 2px;border-top:1px solid var(--line);cursor:pointer}
+.irow:hover{background:rgba(127,220,245,.05)}
+.irow.off{cursor:default;opacity:.45}
+.irow.off:hover{background:none}
+.cb{flex:none;width:14px;height:14px;margin-top:1px;border:1px solid var(--line);border-radius:2px;display:grid;place-items:center;font-size:10px;color:#0b1418}
+.irow .nm{flex:1;min-width:0}
+.irow .q{font:600 11px ui-monospace,Menlo,monospace;color:var(--have)}
+.irow .meta{color:var(--muted);font-size:11px}
+.det{margin:0 0 6px 23px;font-size:11.5px}
+.det .note{color:var(--muted);font-size:11px;margin:2px 0 4px}
+.sp{display:flex;gap:7px;padding:3px 4px;cursor:pointer;border-radius:2px}
+.sp:hover{background:rgba(127,220,245,.07)}
+.sp .n{font:600 11px ui-monospace,Menlo,monospace;width:14px}
+.sp .y{margin-left:auto;font:600 11px ui-monospace,Menlo,monospace;color:var(--have)}
+.sp .s{color:var(--muted)}
+.ov{padding:7px 8px;margin-bottom:5px;border:1px solid rgba(227,194,122,.35);background:rgba(227,194,122,.06);border-radius:2px;cursor:pointer;font-size:12px}
+.ov:hover{border-color:var(--have)}
+.ov b{color:var(--have)}
+.lrow{display:flex;gap:8px;align-items:center;padding:7px 2px;border-top:1px solid var(--line);cursor:pointer}
+.lrow:hover{background:rgba(127,220,245,.05)}
+.lrow .area{color:var(--muted);font-size:11px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.lrow mark{background:none;color:var(--want);font-weight:600}
+.hint{color:var(--muted);font-size:12px;margin:12px 2px;line-height:1.5}
+.btn{background:none;border:1px solid var(--line);color:var(--muted);font:600 10px "Avenir Next",sans-serif;letter-spacing:1.3px;text-transform:uppercase;padding:6px 10px;border-radius:2px;cursor:pointer}
+.btn.hot{color:var(--want);border-color:rgba(127,220,245,.5)}
+.pinrow{border-top:1px solid var(--line);padding:8px 2px}
+.pinrow textarea{width:100%;min-height:44px;resize:vertical;background:#0d0f0f;border:1px solid var(--line);border-radius:2px;color:var(--text);font:12.5px "Avenir Next",sans-serif;padding:6px 8px}
+.pinrow .xy{display:flex;gap:10px;margin-top:4px;font:11px ui-monospace,Menlo,monospace;color:var(--muted)}
+.pinrow .xy a{cursor:pointer;color:var(--muted);font-family:"Avenir Next",sans-serif;text-transform:uppercase;letter-spacing:1px;font-size:9.5px;font-weight:600}
+.pinrow .xy a:hover{color:var(--want)}
+#layers{position:absolute;top:10px;right:10px;z-index:600;display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:75%}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:2px;padding:5px 8px;font:600 9.5px "Avenir Next",sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);background:rgba(12,14,14,.88);cursor:pointer}
+.chip.on{color:var(--text);border-color:rgba(127,220,245,.5)}
+.chip.part{color:var(--text);border-color:rgba(127,220,245,.5);border-style:dashed}
+.cb{cursor:pointer}
+.cb.on{background:var(--want);border-color:var(--want)}
+.cb.part{border-color:var(--want);color:var(--want)}
+.lhead{justify-content:flex-start;gap:8px;align-items:center}
+.lhead .tg{cursor:pointer;flex:1}
+.lhead .tg:hover{color:var(--text)}
+.lrow .cb{margin-top:0}
+.chip:not(.on) .ic{opacity:.4}
+.ic{display:inline-block;flex:none;width:7px;height:7px}
+.ic.shrine{background:#f2a65a;transform:rotate(45deg);box-shadow:0 0 5px rgba(242,166,90,.8)}
+.ic.tower{width:0;height:0;border:5px solid transparent;border-bottom:9px solid #9ad7ff;border-top:0}
+.ic.stable{background:#c9a36b;border-radius:2px}
+.ic.town{width:9px;height:9px;border:2px solid #ece6d6;border-radius:50%;background:#141716}
+.ic.fairy{width:auto;height:auto;font-size:11px;line-height:1;color:#f08fc0;text-shadow:0 0 6px rgba(240,143,192,.8)}
+.ic.fairy::before{content:"✦"}
+.ic.shop{width:auto;height:auto;font-size:11px;line-height:1;color:#e3c27a}
+.ic.shop::before{content:"◈"}
+.ic.npc{width:7px;height:7px;border-radius:50%;background:#cfe7f2}
+.ic.place{width:5px;height:5px;border-radius:50%;background:#968f80}
+.ic.dragon{width:12px;height:2px;background:#ece6d6}
+.ic.pin{width:auto;height:auto;font-size:11px;line-height:1;color:#f08fc0}
+.ic.pin::before{content:"✎"}
+.pm{position:relative;display:flex;align-items:center;justify-content:center;width:12px;height:12px;transform:translate(-6px,-6px)}
+.pm .lab{display:none;position:absolute;left:13px;top:-3px;white-space:nowrap;font:600 10.5px "Avenir Next",sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}
+.zmid .pm.town .lab,.zmid .pm.tower .lab,.zmid .pm.fairy .lab,.zhi .pm .lab{display:block}
+/* hover tooltips only where the marker's own label is hidden */
+#map.zmid .loctip.t-town,#map.zmid .loctip.t-tower,#map.zmid .loctip.t-fairy,#map.zhi .loctip{display:none}
+.shopm{font-size:15px;line-height:1;color:var(--c);text-shadow:0 0 4px #000,0 0 8px #000;transform:translate(-7px,-8px)}
+.ovm{width:26px;height:26px;border-radius:50%;border:2px dashed #e3c27a;background:rgba(227,194,122,.18);color:#fff;font:700 11px ui-monospace,Menlo,monospace;display:grid;place-items:center;transform:translate(-13px,-13px);text-shadow:0 1px 2px #000}
+.num{width:20px;height:20px;border-radius:50%;background:var(--c);color:#0b1418;font:700 11px ui-monospace,Menlo,monospace;display:grid;place-items:center;transform:translate(-10px,-10px);box-shadow:0 0 10px var(--c)}
+.pinm{font-size:18px;color:#f08fc0;text-shadow:0 0 4px #000,0 0 8px #000;transform:translate(-3px,-16px)}
+.focus{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 14px #7fdcf5;transform:translate(-11px,-11px);animation:pulse 1.4s ease-out 3}
+@keyframes pulse{from{box-shadow:0 0 0 0 rgba(127,220,245,.9)}to{box-shadow:0 0 0 22px rgba(127,220,245,0)}}
+#map .leaflet-tooltip{background:rgba(12,14,14,.95);color:#ece6d6;border:1px solid rgba(255,255,255,.18);border-radius:2px;font:12px "Avenir Next",sans-serif;box-shadow:none}
+#map .leaflet-tooltip:before{display:none}
+.coords{font:11px ui-monospace,Menlo,monospace;color:var(--text);background:rgba(0,0,0,.6);padding:3px 7px;border-radius:2px}
+</style>
+<link rel="stylesheet" href="vendor/leaflet.css">
+</head><body>
+<div class="app">
+  <div class="banner" id="banner" hidden></div>
+  <header><h1>Inventory</h1>
+    <div class="tabs"><button data-v="plan">Plan</button><button data-v="shop">Shopping list<span class="badge" id="n"></span></button><button data-v="map">Map</button></div></header>
+  <div class="view" id="view"></div>
+  <div id="mapview" hidden>
+    <nav id="rail"><button data-t="items">◎<span>Items</span></button><button data-t="locations">⌕<span>Locations</span></button><button data-t="pins">✎<span>Pins</span></button></nav>
+    <aside id="mapside"></aside>
+    <div id="mapwrap"><div id="map"></div><div id="layers"></div><div id="maploading"><div class="t">Loading map</div><div class="bar"><div></div></div><div class="n">&nbsp;</div></div></div>
+  </div>
+</div>
+<script src="data.js"></script>
+<script src="hotspots.js"></script>
+<script src="places.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script>
+const LBL = ["—","Own","★1","★2","★3","★4"]; // level 0 = not owned, 1 = owned, 2..5 = ★1..★4
+const RUPEES_ARMOR = "Rupees (armor purchases)", RUPEES_FAIRY = "Rupees (Great Fairy unlocks)";
+const all = SETS.flatMap(s => s.pieces);
+const PL = typeof PLACES !== "undefined" ? PLACES : [];
+const MAP_DEFAULT = {tab: "items", open: true, mode: "hot", listOnly: false, checked: [], pins: [], locs: null, showPins: true};
+let state = {}, got = new Set(), fairies = 0, view = "plan";
+let M = JSON.parse(JSON.stringify(MAP_DEFAULT));
+
+// Saving: serve.py writes save.json next to this page.
+function banner(msg) { const b = document.getElementById("banner"); b.innerHTML = msg; b.hidden = !msg; }
+function persist() {
+  fetch("save.json", {method: "PUT", body: JSON.stringify({state, got: [...got], fairies, map: M}, null, 1)})
+    .then(r => { if (!r.ok) throw 0; }).catch(() => banner("Couldn't save. Start the planner with <code>python3 serve.py</code> and open <code>http://localhost:8417</code>."));
+}
+async function loadSave() {
+  if (location.protocol === "file:") banner("Changes won't be saved. Start the planner with <code>python3 serve.py</code> and open <code>http://localhost:8417</code>.");
+  try { const r = await fetch("save.json"); if (r.ok) { const s = await r.json(); state = s.state || {}; got = new Set(s.got || []); fairies = s.fairies || 0;
+    if (s.map) M = {...M, ...s.map}; } } catch {}
+  if (M.layers) { M.showPins = M.layers.pin ?? true; }                    // older saves used per-category layer switches
+  if (!M.locs) { const on = M.layers || {shrine: 1, tower: 1, town: 1, fairy: 1}; M.locs = LOCS.filter(p => on[p.t]).map(locKey); }
+  delete M.layers; LS = new Set(M.locs);
+  for (const p of all) state[p.name] ??= {have: 0, want: 0};
+}
+
+const stepCost = (p, i) => i === 1 ? (p.buy || {}) : p.up[i - 2];
+const fmt = n => n.toLocaleString("en-US");
+const esc = s => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+const html = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const hasMap = k => { const h = HOTSPOTS[k]; return !!h && !!(h.spots?.length || h.points?.length || h.route || h.shops?.length); };
+function maxStarNeeded() { let m = 0; for (const p of all) { const s = state[p.name]; if (s.want > s.have && s.want >= 2) m = Math.max(m, s.want - 1); } return m; }
+function totals() {
+  const m = new Map(), add = (k, v) => m.set(k, (m.get(k) || 0) + v);
+  for (const p of all) { const s = state[p.name];
+    for (let i = s.have + 1; i <= s.want; i++)
+      for (const [k, v] of Object.entries(stepCost(p, i))) add(k === "Rupees" ? RUPEES_ARMOR : k, v); }
+  for (let f = fairies; f < maxStarNeeded(); f++) add(RUPEES_FAIRY, FAIRY_COSTS[f]);
+  return m;
+}
+const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? "" : "s"}`;
+const listItems = m => [...m.keys()].filter(k => !k.startsWith("Rupees"));
+const catOf = k => k.startsWith("Rupees") ? "Rupees" : CATEGORY[k] || "Other";
+function grouped(m) {
+  const cats = ["Rupees", ...CAT_ORDER.filter(c => c !== "Rupees"), "Other"];
+  return [...new Set(cats)].map(c => [c, [...m].filter(([k]) => catOf(k) === c).sort((a, b) => (SORT_KEY[a[0]] ?? Infinity) - (SORT_KEY[b[0]] ?? Infinity) || a[0].localeCompare(b[0]))]).filter(([, it]) => it.length);
+}
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { view = b.dataset.v; render(); });
+function setLv(name, key, i) { const s = state[name]; s[key] = i; if (s.want < s.have) s.want = s.have; persist(); render(); }
+function setFairies(n) { fairies = n; persist(); render(); }
+function toggle(k) { got.has(k) ? got.delete(k) : got.add(k); persist(); render(); }
+function clearChecks() { got.clear(); persist(); render(); }
+function openMap(checked) { Object.assign(M, {tab: "items", open: true, mode: "hot", listOnly: true, checked}); fitNext = true; view = "map"; persist(); render(); }
+const showMap = k => openMap([k]);
+const mapAll = () => openMap(listItems(totals()).filter(k => hasMap(k) && !got.has(k)));
+function seg(p, key) { const s = state[p.name];
+  return `<div class="seg ${key[0]}">` + LBL.map((l, i) => `<button class="${s[key] === i ? "on" : ""} ${i ? "" : "none"}" ${key === "want" && i < s.have ? "disabled" : ""} onclick="setLv('${esc(p.name)}','${key}',${i})">${l}</button>`).join("") + "</div>"; }
+
+function render() {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
+  const m = totals(), g = grouped(m), need = maxStarNeeded();
+  document.getElementById("n").textContent = m.size;
+  const el = document.getElementById("view");
+  el.hidden = view === "map";
+  document.getElementById("mapview").hidden = view !== "map";
+  document.querySelector(".app").classList.toggle("wide", view === "map");
+  if (view === "map") return renderMapView();
+  if (view === "plan") {
+    const note = need > fairies ? `Your targets need <b>${need}</b> — unlock cost added to list` : need ? `Enough for your targets (★${need})` : "";
+    el.innerHTML = `<div class="fairies"><div class="lbl">Great Fairies unlocked</div><div class="seg h">` +
+      [0,1,2,3,4].map(n => `<button class="${fairies === n ? "on" : ""} ${n ? "" : "none"}" onclick="setFairies(${n})">${n}</button>`).join("") +
+      `</div><span class="note">${note}</span></div>` +
+      SETS.map(set => `<h2>${set.name}<span>${set.where}</span></h2><div class="grid">` +
+        set.pieces.map(p => { const s = state[p.name], d = s.want - s.have;
+          return `<div class="card ${d > 0 ? "active" : ""}"><div class="t">${p.name}${d > 0 ? `<small>+${d} step${d > 1 ? "s" : ""}</small>` : ""}</div>
+            <div class="lbl">Have</div>${seg(p, "have")}<div class="lbl">Want</div>${seg(p, "want")}</div>`; }).join("") + "</div>").join("");
+  } else if (!m.size) {
+    el.innerHTML = `<div class="empty">Nothing to gather. Set a "Want" level on the Plan tab.</div>`;
+  } else {
+    const done = [...m.keys()].filter(k => got.has(k)).length;
+    el.innerHTML = `<div class="progress"><b>${done} of ${m.size}</b><div class="bar"><div style="width:${done / m.size * 100}%"></div></div><span style="color:var(--muted)">gathered</span></div>
+      <div class="shopbar"><button class="hot" onclick="mapAll()">◎ All items on map</button><button onclick="clearChecks()">Clear checks</button></div><div class="cols">` +
+      g.map(([c, items]) => `<div class="group"><h3>${c}</h3>` + items.map(([k, v]) =>
+        `<label class="${got.has(k) ? "got" : ""}"><input type="checkbox" ${got.has(k) ? "checked" : ""} onchange="toggle('${esc(k)}')">` +
+        (hasMap(k) ? `<span class="go" title="Show on map" onclick="event.preventDefault();showMap('${esc(k)}')">${k}</span>` : `<span>${k}</span>`) +
+        `<b>${c === "Rupees" ? fmt(v) : "×" + v}</b></label>`).join("") + "</div>").join("") + "</div>";
+  }
+}
+
+// ---------------------------------------------------------------- Map
+// Tiles are objmap's: at zoom 6 one pixel = one world unit. World x -6000..6000, z -5000..5000.
+const ll = (x, z) => [-(z + 5000) / 64, (x + 6000) / 64];
+const BOUNDS = L.latLngBounds(ll(-6000, 5000), ll(6000, -5000));
+const COLORS = ["#7fdcf5", "#e3c27a", "#ffa040", "#8fd18a", "#f08fc0", "#b49cff", "#ff6b6b", "#5fd1b0"];
+const colorOf = k => COLORS[Math.max(0, M.checked.indexOf(k)) % COLORS.length];
+const LOC_GROUPS = [["dragon", "Dragons"], ["fairy", "Great Fairies"], ["npc", "People"], ["place", "Places"], ["shop", "Shops"], ["shrine", "Shrines"], ["stable", "Stables"], ["tower", "Towers"], ["town", "Towns"]];
+// Locations = named places + the three dragons (their flight routes come from hotspots.js).
+const LOCS = [...PL];
+{ const seen = new Set();
+  for (const h of Object.values(HOTSPOTS)) if (h.route && !seen.has(h.dragon)) { seen.add(h.dragon);
+    const routes = [h.route, ...(h.alt_routes || [])], pts = routes.flat();
+    LOCS.push({n: h.dragon, t: "dragon", routes, x: pts.reduce((a, p) => a + p[0], 0) / pts.length, z: pts.reduce((a, p) => a + p[1], 0) / pts.length}); } }
+const locKey = p => `${p.t}|${p.n}|${Math.round(p.x)}|${Math.round(p.z)}`;
+let LS = new Set();   // keys of locations shown on the map (saved as M.locs)
+let map, baseLayer, itemLayer, pinLayer, focusLayer, fitNext = false, placing = false, itemQ = "", locQ = "";
+const $ = s => document.querySelector(s);
+
+function initMap() {
+  map = L.map("map", {crs: L.CRS.Simple, minZoom: 1, maxZoom: 8, zoomSnap: 0.5, attributionControl: false, preferCanvas: true, maxBounds: BOUNDS.pad(0.15)});
+  // low-res backdrop (30 small tiles, loaded once) so unloaded detail tiles show a blurry map instead of black squares
+  const tiles = [
+    L.tileLayer("map/tiles/{z}/{x}/{y}.jpg", {minNativeZoom: 3, maxNativeZoom: 3, maxZoom: 8, bounds: BOUNDS, noWrap: true, keepBuffer: 99}),
+    L.tileLayer("map/tiles/{z}/{x}/{y}.jpg", {maxNativeZoom: 6, maxZoom: 8, bounds: BOUNDS, noWrap: true})];
+  // loading screen: cover the map until both layers have finished their first set of visible tiles
+  let total = 0, loaded = 0, best = 0, pending = tiles.length;
+  const step = () => { best = Math.max(best, total ? loaded / total : 0);
+    $("#maploading .bar div").style.width = `${Math.round(best * 100)}%`; $("#maploading .n").textContent = `${loaded} / ${total} tiles`; };
+  for (const t of tiles) {
+    const start = () => { total++; step(); }, end = () => { loaded++; step(); };
+    t.on("tileloadstart", start).on("tileload tileerror", end).once("load", () => {
+      t.off("tileloadstart", start).off("tileload tileerror", end);
+      if (!--pending) $("#maploading").classList.add("done"); });
+    t.addTo(map); }
+  baseLayer = L.layerGroup().addTo(map); itemLayer = L.layerGroup().addTo(map);
+  pinLayer = L.layerGroup().addTo(map); focusLayer = L.layerGroup().addTo(map);
+  const C = L.Control.extend({onAdd() { const d = L.DomUtil.create("div", "coords"); d.textContent = "x, z"; return d; }});
+  const c = new C({position: "bottomleft"}).addTo(map);
+  map.on("mousemove", e => { const x = Math.round(e.latlng.lng * 64 - 6000), z = Math.round(-e.latlng.lat * 64 - 5000);
+    c.getContainer().textContent = `x ${x}, z ${z}`; });
+  map.on("zoomend", zoomClass);
+  map.on("click", e => { if (!placing) return;
+    const x = Math.round(e.latlng.lng * 64 - 6000), z = Math.round(-e.latlng.lat * 64 - 5000);
+    M.pins.push({id: Date.now(), x, z, note: ""}); placing = false; $("#map").classList.remove("placing");
+    persist(); drawPins(); renderPanel(); const t = document.querySelector(".pinrow:last-child textarea"); if (t) t.focus(); });
+  document.querySelectorAll("#rail button").forEach(b => b.onclick = () => {
+    if (M.tab === b.dataset.t) M.open = !M.open; else { M.tab = b.dataset.t; M.open = true; }
+    persist(); renderMapView(); });
+  map.fitBounds(BOUNDS); zoomClass(); drawBase(); drawPins();
+}
+function zoomClass() { const z = map.getZoom(), el = $("#map"); el.classList.toggle("zmid", z >= 3); el.classList.toggle("zhi", z >= 5); }
+const fly = (x, z, zoom = 6) => map.flyTo(ll(x, z), Math.max(zoom, map.getZoom()));
+
+function renderMapView() {
+  if (!map) initMap();
+  $("#mapview").classList.toggle("collapsed", !M.open);
+  document.querySelectorAll("#rail button").forEach(b => b.classList.toggle("on", b.dataset.t === M.tab));
+  $("#layers").innerHTML = LOC_GROUPS.map(([t, l]) => `<span class="chip ${catState(t)}" onclick="toggleCat('${t}')"><i class="ic ${t}"></i>${l}</span>`).join("") +
+    `<span class="chip ${M.showPins ? "on" : ""}" style="margin-left:6px" onclick="togglePins()"><i class="ic pin"></i>My pins</span>`;
+  if (M.open) renderPanel();
+  drawItems();
+  setTimeout(() => map.invalidateSize(), 0);
+}
+function catState(t) { const g = LOCS.filter(p => p.t === t), n = g.filter(p => LS.has(locKey(p))).length; return n === 0 ? "" : n === g.length ? "on" : "part"; }
+function saveLocs() { M.locs = [...LS]; persist(); drawBase(); renderMapView(); }
+function toggleCat(t) { const g = LOCS.filter(p => p.t === t), allOn = catState(t) === "on"; g.forEach(p => allOn ? LS.delete(locKey(p)) : LS.add(locKey(p))); saveLocs(); }
+function toggleLoc(i) { const k = locKey(LOCS[i]); LS.has(k) ? LS.delete(k) : LS.add(k); saveLocs(); }
+function togglePins() { M.showPins = !M.showPins; persist(); drawPins(); renderMapView(); }
+
+// ---- Panel
+function renderPanel() {
+  const side = $("#mapside");
+  if (M.tab === "items") {
+    const n = listItems(totals()).length;
+    side.innerHTML = `<div class="field">⌕<input id="iq" placeholder="Search items" value="${html(itemQ)}"></div>
+      <div class="seg2"><button class="${M.mode === "hot" ? "on" : ""}" onclick="setMode('hot')">Hotspots</button><button class="${M.mode === "all" ? "on" : ""}" onclick="setMode('all')">All points</button></div>
+      <label class="opt"><input type="checkbox" ${M.listOnly ? "checked" : ""} onchange="M.listOnly=this.checked;persist();renderItemList()">Shopping list only <span class="muted">(${n})</span></label>
+      <div id="ilist"></div>`;
+    $("#iq").oninput = e => { itemQ = e.target.value; renderItemList(); };
+    renderItemList();
+  } else if (M.tab === "locations") {
+    side.innerHTML = `<div class="field">⌕<input id="lq" placeholder="Search places and people" value="${html(locQ)}"></div><div id="llist"></div>`;
+    $("#lq").oninput = e => { locQ = e.target.value; renderLocList(); };
+    renderLocList(); $("#lq").focus();
+  } else {
+    side.innerHTML = `<button class="btn hot" onclick="startPin()">+ Drop a pin</button>
+      <div class="hint">${placing ? "Click the map where you want the pin." : M.pins.length ? "" : "Pins are your own notes on the map, saved with your plan."}</div>` +
+      M.pins.map(p => `<div class="pinrow"><textarea placeholder="Note…" onchange="setNote(${p.id},this.value)">${html(p.note)}</textarea>
+        <div class="xy">x ${p.x}, z ${p.z}<a onclick="fly(${p.x},${p.z})">Show</a><a onclick="delPin(${p.id})">Delete</a></div></div>`).join("");
+  }
+}
+function setMode(m) { M.mode = m; persist(); renderPanel(); drawItems(); }
+function toggleItem(k) { const i = M.checked.indexOf(k); i < 0 ? M.checked.push(k) : M.checked.splice(i, 1); persist(); renderItemList(); drawItems(); }
+function clearItems() { M.checked = []; persist(); renderItemList(); drawItems(); }
+
+function renderItemList() {
+  const m = totals(), q = itemQ.trim().toLowerCase();
+  const names = (M.listOnly ? listItems(m) : Object.keys(HOTSPOTS).filter(hasMap))
+    .filter(k => k.toLowerCase().includes(q)).sort((a, b) => a.localeCompare(b));
+  let out = "";
+  const ov = M.mode === "hot" ? overlaps() : [];
+  if (ov.length) out += `<div class="sect">Overlapping hotspots</div>` + ov.slice(0, 6).map(g =>
+    `<div class="ov" onclick="fly(${g.x},${g.z},5)"><b>${g.items.length} items</b> · ${g.place}<div class="muted" style="font-size:11px">${g.items.join(", ")}</div></div>`).join("");
+  out += `<div class="sect"><span>${M.listOnly ? "Your shopping list" : "All items"} · ${names.length}</span>${M.checked.length ? `<a onclick="clearItems()">Clear</a>` : ""}</div>`;
+  out += names.map(k => {
+    const h = HOTSPOTS[k] || {}, ok = hasMap(k), on = ok && M.checked.includes(k), c = colorOf(k);
+    const meta = !ok ? "No map data" : h.route ? `${h.dragon}${h.shoot ? ` · shoot the ${h.shoot}` : ""}` :
+      [h.spots?.length && plural(h.spots.length, "spot"), h.points?.length && plural(h.points.length, "placement"), h.shops?.length && plural(h.shops.length, "shop")].filter(Boolean).join(" · ");
+    const qty = m.has(k) ? ` <span class="q">×${m.get(k)}</span>` : "";
+    return `<div class="irow ${ok ? "" : "off"}" ${ok ? `onclick="toggleItem('${esc(k)}')"` : ""}><span class="cb" style="${on ? `background:${c};border-color:${c}` : ""}">${on ? "✓" : ""}</span>
+      <div class="nm"><div>${k}${qty}</div><div class="meta">${meta}</div></div></div>` + (on ? details(k, c) : "");
+  }).join("");
+  $("#ilist").innerHTML = out;
+}
+function details(k, c) {
+  const h = HOTSPOTS[k]; let out = h.note ? `<div class="note">${h.note}</div>` : "";
+  if (h.route) out += `<div class="note">Shoot the ${h.shoot || "dragon"} as it flies the route shown${h.alt_routes ? " (two routes; the dashed one is the second)" : ""}.</div>`;
+  if (M.mode === "hot" && h.spots) out += h.spots.map((s, i) => `<div class="sp" onclick="fly(${s.x},${s.z})"><span class="n" style="color:${c}">${i + 1}</span><span>${s.place}</span><span class="y">~${s.yield}</span></div>`).join("");
+  if (h.shops?.length) out += h.shops.slice(0, 6).map(s => `<div class="sp" onclick="fly(${s.x},${s.z})"><span class="n" style="color:${c}">◈</span><span>${s.shop}<span class="s"> · ${s.place}${shopFlags(s)}</span></span>${s.price ? `<span class="y">${s.price}r</span>` : ""}</div>`).join("") +
+    (h.shops.length > 6 ? `<div class="sp s">+ ${h.shops.length - 6} more shops on the map</div>` : "");
+  return `<div class="det">${out}</div>`;
+}
+const shopFlags = s => (s.stock === "Rain" ? " · only when raining" : "") + (s.walks ? " · wanders; this is where they start" : "");
+function overlaps() {
+  const S = []; for (const k of M.checked) for (const s of HOTSPOTS[k]?.spots || []) S.push({k, s});
+  const parent = S.map((_, i) => i), find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
+    const a = S[i], b = S[j];
+    if (a.k !== b.k && Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z) < a.s.r + b.s.r) parent[find(i)] = find(j);
+  }
+  const groups = new Map(); S.forEach((e, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(e); });
+  return [...groups.values()].map(g => { const items = [...new Set(g.map(e => e.k))], best = g.reduce((a, b) => b.s.yield > a.s.yield ? b : a);
+      return {items, place: best.s.place, x: Math.round(g.reduce((t, e) => t + e.s.x, 0) / g.length), z: Math.round(g.reduce((t, e) => t + e.s.z, 0) / g.length)}; })
+    .filter(g => g.items.length > 1).sort((a, b) => b.items.length - a.items.length);
+}
+
+function renderLocList() {
+  const q = locQ.trim().toLowerCase(), all = LOCS.map((p, i) => [p, i]).sort((a, b) => a[0].n.localeCompare(b[0].n));
+  if (!q) { $("#llist").innerHTML = LOC_GROUPS.map(([t, label]) => { const g = all.filter(([p]) => p.t === t), open = locOpen.has(t), st = catState(t);
+      return `<div class="sect lhead"><span class="cb ${st}" onclick="toggleCat('${t}')">${st === "on" ? "✓" : st ? "–" : ""}</span>` +
+        `<span class="tg" onclick="toggleLocGroup('${t}')">${open ? "▾" : "▸"} ${label} · ${g.length}</span></div>` + (open ? g.map(locRow).join("") : ""); }).join(""); return; }
+  const hits = all.filter(([p]) => p.n.toLowerCase().includes(q));
+  $("#llist").innerHTML = hits.length ? LOC_GROUPS.map(([t, label]) => { const g = hits.filter(([p]) => p.t === t);
+      return g.length ? `<div class="sect">${label} · ${g.length}</div>` + g.slice(0, 25).map(locRow).join("") + (g.length > 25 ? `<div class="hint">+ ${g.length - 25} more; keep typing to narrow down.</div>` : "") : ""; }).join("")
+    : `<div class="hint">Nothing matches “${html(locQ)}”.</div>`;
+}
+const locOpen = new Set(["town"]);
+function toggleLocGroup(t) { locOpen.has(t) ? locOpen.delete(t) : locOpen.add(t); renderLocList(); }
+function locRow([p, i]) {
+  const q = locQ.trim(), n = html(p.n), name = q ? n.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), m => `<mark>${m}</mark>`) : n, on = LS.has(locKey(p));
+  return `<div class="lrow" onclick="goPlace(${i})"><span class="cb ${on ? "on" : ""}" onclick="event.stopPropagation();toggleLoc(${i})">${on ? "✓" : ""}</span>` +
+    `<i class="ic ${p.t}"></i><span>${name}</span>${p.area ? `<span class="area">${html(p.area)}</span>` : ""}</div>`;
+}
+function goPlace(i) {
+  const p = LOCS[i]; focusLayer.clearLayers();
+  if (p.routes) { const b = L.latLngBounds(p.routes.flat().map(([x, z]) => ll(x, z)));
+    p.routes.forEach(r => L.polyline(r.map(([x, z]) => ll(x, z)), {color: "#fff", weight: 3, opacity: .9, interactive: false}).addTo(focusLayer));
+    return map.flyToBounds(b.pad(0.3)); }
+  const f = L.marker(ll(p.x, p.z), {icon: L.divIcon({className: "", html: '<div class="focus"></div>', iconSize: [0, 0]}), interactive: false}).addTo(focusLayer);
+  if (!LS.has(locKey(p))) f.bindTooltip(html(p.n) + (p.area ? ` · ${html(p.area)}` : ""), {permanent: true, direction: "right", offset: [14, 0]}).openTooltip();
+  fly(p.x, p.z);
+}
+
+function startPin() { placing = true; $("#map").classList.add("placing"); renderPanel(); }
+function setNote(id, v) { M.pins.find(p => p.id === id).note = v; persist(); drawPins(); }
+function delPin(id) { M.pins = M.pins.filter(p => p.id !== id); persist(); drawPins(); renderPanel(); }
+
+// ---- Drawing
+function drawBase() {
+  baseLayer.clearLayers();
+  for (const p of LOCS) { if (!LS.has(locKey(p))) continue;
+    if (p.routes) { p.routes.forEach((r, i) => L.polyline(r.map(([x, z]) => ll(x, z)), {color: "#ece6d6", weight: 1.5, opacity: .75, dashArray: i ? "5 6" : "2 5"})
+      .bindTooltip(p.n, {sticky: true}).addTo(baseLayer)); continue; }
+    L.marker(ll(p.x, p.z), {icon: L.divIcon({className: "", html: `<div class="pm ${p.t}"><i class="ic ${p.t}"></i><span class="lab">${html(p.n)}</span></div>`, iconSize: [0, 0]}), keyboard: false})
+      .bindTooltip(html(p.n) + (p.area ? ` · ${html(p.area)}` : ""), {direction: "top", offset: [0, -8], className: `loctip t-${p.t}`}).addTo(baseLayer); }
+}
+function drawPins() {
+  pinLayer.clearLayers(); if (!M.showPins) return;
+  for (const p of M.pins) L.marker(ll(p.x, p.z), {icon: L.divIcon({className: "", html: '<div class="pinm">✎</div>', iconSize: [0, 0]})})
+    .bindTooltip(p.note ? html(p.note) : "Pin (no note)", {direction: "top", offset: [0, -16]})
+    .on("click", () => { M.tab = "pins"; M.open = true; renderMapView(); }).addTo(pinLayer);
+}
+const inside = {};
+function insidePoints(k) {
+  if (inside[k]) return inside[k];
+  const h = HOTSPOTS[k];
+  return inside[k] = (h.points || []).filter(([x, z]) => (h.spots || []).some(s => Math.hypot(s.x - x, s.z - z) <= s.r));
+}
+function drawItems() {
+  itemLayer.clearLayers();
+  const b = L.latLngBounds([]), add = (lyr, pts) => { lyr.addTo(itemLayer); pts.forEach(p => b.extend(p)); };
+  const one = M.checked.length === 1;
+  for (const k of M.checked) {
+    const h = HOTSPOTS[k]; if (!h) continue; const c = colorOf(k);
+    if (h.route) [h.route, ...(h.alt_routes || [])].forEach((r, i) => { const pts = r.map(([x, z]) => ll(x, z));
+      add(L.polyline(pts, {color: c, weight: 3, dashArray: i ? "8 7" : null}).bindTooltip(`${h.dragon} · ${k}`, {sticky: true}), pts); });
+    if (M.mode === "hot") {
+      (h.spots || []).forEach((s, i) => { const p = ll(s.x, s.z);
+        add(L.circle(p, {radius: s.r / 64, color: c, weight: 1.5, fillColor: c, fillOpacity: .13})
+          .bindTooltip(`<b>${k}</b><br>${s.place} · ~${s.yield}<br><span style="opacity:.7">${s.sources.map(([n, q]) => `${q} ${n}`).join(", ")}</span>`, {sticky: true}), [p]);
+        if (one) L.marker(p, {icon: L.divIcon({className: "", html: `<div class="num" style="--c:${c}">${i + 1}</div>`, iconSize: [0, 0]}), interactive: false}).addTo(itemLayer);
+      });
+      for (const [x, z] of insidePoints(k)) L.circleMarker(ll(x, z), {radius: 2.5, stroke: false, fillColor: c, fillOpacity: .9, interactive: false}).addTo(itemLayer);
+    } else {
+      const pts = (h.points || []).map(([x, z]) => ll(x, z));
+      pts.forEach(p => L.circleMarker(p, {radius: 2.5, stroke: false, fillColor: c, fillOpacity: .9, interactive: false}).addTo(itemLayer));
+      pts.forEach(p => b.extend(p));
+    }
+    for (const s of h.shops || []) { const p = ll(s.x, s.z);
+      add(L.marker(p, {icon: L.divIcon({className: "", html: `<div class="shopm" style="--c:${c}">◈</div>`, iconSize: [0, 0]})})
+        .bindTooltip(`<b>${html(s.shop)}</b>${s.npc && s.npc !== s.shop ? ` · ${html(s.npc)}` : ""}<br>${k}${s.price ? ` · ${s.price} rupees` : ""}<br><span style="opacity:.7">${html(s.place)}${shopFlags(s)}</span>`, {direction: "top", offset: [0, -8]}), [p]); }
+  }
+  if (M.mode === "hot" && M.checked.length > 1) for (const g of overlaps())
+    L.marker(ll(g.x, g.z), {icon: L.divIcon({className: "", html: `<div class="ovm">${g.items.length}</div>`, iconSize: [0, 0]})})
+      .bindTooltip(`<b>${g.items.length} of your items overlap</b><br>${g.items.join("<br>")}`, {direction: "top", offset: [0, -14]}).addTo(itemLayer);
+  if (fitNext && b.isValid()) map.fitBounds(b.pad(0.2), {maxZoom: 5});
+  fitNext = false;
+}
+
+loadSave().then(render);
+</script></body></html>
